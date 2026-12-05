@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="description" content="Account-takeover fraud detection on PaySim transfers: single-transfer scoring, validation and held-out test results, and method.">
+    <title>Fraud Flame</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+    <link rel="stylesheet" href="./style.css?v=4">
+    <script type="module" src="./app.mjs?v=4"></script>
+</head>
+<body>
+    <header class="site-header">
+        <div class="shell header-content">
+            <a class="wordmark" href="#score">Fraud Flame</a>
+            <nav aria-label="Pages">
+                <a href="#score" data-text="scoreNav" aria-current="page">Single transfer</a>
+                <a href="#results" data-text="resultsNav">Results</a>
+                <a href="#method" data-text="methodNav">Method</a>
+            </nav>
+            <div class="languages" aria-label="Language">
+                <button type="button" data-lang="en" lang="en" aria-pressed="true">EN</button>
+                <span aria-hidden="true">·</span>
+                <button type="button" data-lang="fr" lang="fr" aria-pressed="false">FR</button>
+            </div>
+        </div>
+    </header>
+
+    <main class="shell">
+        <!-- Single transfer -->
+        <section id="score-page" class="page" aria-labelledby="score-title">
+            <div class="page-head">
+                <h1 id="score-title" data-text="scoreNav">Single transfer</h1>
+                <p data-text="scoreIntro">Risk score and hold decision for one PaySim transfer, using the final model and the cost-optimized cutoff.</p>
+            </div>
+
+            <div class="transfer-grid">
+                <form id="transfer-form" aria-labelledby="form-title">
+                    <h2 id="form-title" class="section-label" data-text="transaction">Transfer</h2>
+                    <div class="field">
+                        <label for="example" data-text="example">Example transfer</label>
+                        <select id="example"></select>
+                    </div>
+                    <div class="field-row">
+                        <div class="field">
+                            <label for="type" data-text="type">Transaction type</label>
+                            <select id="type" name="type">
+                                <option value="TRANSFER" data-text="transfer">Transfer</option>
+                                <option value="CASH_OUT" data-text="cashOut">Cash-out</option>
+                            </select>
+                        </div>
+                        <div class="field">
+                            <label for="amount" data-text="amount">Amount ($)</label>
+                            <input id="amount" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" class="num-input" required>
+                        </div>
+                    </div>
+                    <div class="field-row">
+                        <div class="field">
+                            <label for="sender" data-text="sender">Sender opening balance ($)</label>
+                            <input id="sender" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" class="num-input" required>
+                        </div>
+                        <div class="field">
+                            <label for="recipient" data-text="recipient">Recipient opening balance ($)</label>
+                            <input id="recipient" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" class="num-input" required>
+                        </div>
+                    </div>
+                    <div class="field-row">
+                        <div class="field">
+                            <label for="hour" data-text="hour">Hour of day (0–23)</label>
+                            <input id="hour" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" class="num-input" required>
+                        </div>
+                    </div>
+                    <button class="primary" type="submit" data-text="scoreButton">Score transfer</button>
+                </form>
+
+                <section class="result-panel" aria-labelledby="result-title">
+                    <h2 id="result-title" class="visually-hidden" data-text="result">Result</h2>
+                    <p id="decision" class="decision" aria-live="polite"><span class="marker" aria-hidden="true"></span><span id="decision-text"></span></p>
+
+                    <dl class="figures">
+                        <div><dt data-text="riskScore">Risk score</dt><dd id="score-value" class="num">—</dd></div>
+                        <div><dt data-text="cutoff">Cutoff</dt><dd id="cutoff-value" class="num">—</dd></div>
+                        <div><dt data-text="amountResult">Amount</dt><dd id="amount-value" class="num">—</dd></div>
+                    </dl>
+
+                    <div id="gauge" class="gauge" aria-hidden="true">
+                        <div class="gauge-labels"><span id="gauge-cutoff-label" class="num"></span></div>
+                        <div class="gauge-track"><span class="gauge-hold"></span><span class="gauge-tick"></span><span class="gauge-marker"></span></div>
+                        <div class="gauge-axis num"><span>0</span><span id="gauge-mid">0.5</span><span>1</span></div>
+                    </div>
+                    <p class="note" data-text="scoreNote">The risk score is a model output on a 0–1 scale, not a calibrated probability.</p>
+
+                    <div class="cutoff-control">
+                        <label for="hold-cutoff" data-text="whatIf">Try another cutoff</label>
+                        <div class="slider-row">
+                            <input id="hold-cutoff" type="range" min="0" max="1" step="0.001">
+                            <output id="hold-cutoff-value" for="hold-cutoff" class="num"></output>
+                            <button id="reset-cutoff" class="text-button" type="button" data-text="reset">Reset</button>
+                        </div>
+                    </div>
+
+                    <h3 id="cost-heading" class="section-label" data-text="cost">Modeled cost</h3>
+                    <table class="data-table cost-table" aria-labelledby="cost-heading">
+                        <thead><tr><th scope="col" data-text="outcome">Actual outcome</th><th scope="col" data-text="held">If held</th><th scope="col" data-text="released">If released</th></tr></thead>
+                        <tbody>
+                            <tr><th scope="row" data-text="legitimate">Legitimate</th><td id="hold-legit" class="num"></td><td id="release-legit" class="num"></td></tr>
+                            <tr><th scope="row" data-text="fraudulent">Fraudulent</th><td id="hold-fraud" class="num"></td><td id="release-fraud" class="num"></td></tr>
+                        </tbody>
+                    </table>
+                    <p id="cost-note" class="note"></p>
+                </section>
+            </div>
+        </section>
+
+        <!-- Results -->
+        <section id="results-page" class="page" aria-labelledby="results-title" hidden>
+            <div class="page-head">
+                <h1 id="results-title" data-text="resultsNav">Results</h1>
+                <p id="results-takeaway"></p>
+            </div>
+
+            <section class="block" aria-labelledby="validation-title">
+                <h2 id="validation-title" class="section-label" data-text="validation">Validation cost by cutoff</h2>
+                <div class="slider-row chart-slider">
+                    <label for="validation-cutoff" data-text="cutoff">Cutoff</label>
+                    <input id="validation-cutoff" type="range" min="0" max="1" step="0.001">
+                    <output id="validation-selected" for="validation-cutoff" class="num"></output>
+                </div>
+                <p id="validation-readout" class="readout num" aria-live="polite"></p>
+                <svg id="validation-chart" role="img"></svg>
+            </section>
+
+            <section class="block" aria-labelledby="test-title">
+                <h2 id="test-title" class="section-label" data-text="test">Held-out test results</h2>
+                <div class="table-scroll">
+                    <table class="data-table result-table">
+                        <thead><tr>
+                            <th scope="col" data-text="approach">Approach</th>
+                            <th scope="col" data-text="caught">Fraud caught</th>
+                            <th scope="col" data-text="falseHolds">False holds</th>
+                            <th scope="col" data-text="cost">Modeled cost</th>
+                        </tr></thead>
+                        <tbody id="test-table"></tbody>
+                    </table>
+                </div>
+                <p id="test-note" class="note"></p>
+            </section>
+        </section>
+
+        <!-- Method -->
+        <section id="method-page" class="page" aria-labelledby="method-title" hidden>
+            <div class="page-head">
+                <h1 id="method-title" data-text="methodNav">Method</h1>
+                <p data-text="methodIntro">How the model was trained, how the cutoff was chosen, and how costs are counted.</p>
+            </div>
+            <dl class="method">
+                <div><dt data-text="mData">Data</dt><dd id="m-data"></dd></div>
+                <div><dt data-text="mSplit">Split</dt><dd id="m-split"></dd></div>
+                <div><dt data-text="mModel">Model</dt><dd id="m-model"></dd></div>
+                <div><dt data-text="mRule">Decision rule</dt><dd id="m-rule"></dd></div>
+                <div><dt data-text="mCosts">Costs</dt><dd id="m-costs"></dd></div>
+            </dl>
+        </section>
+    </main>
+
+    <footer class="site-footer">
+        <div class="shell">
+            <p>Michael Mejenny, Tony Shlayer, Aly Khreis, [Oscar's last name] · McGill AI Society × RBC · <span data-text="term">Fall 2026</span> · <a href="https://github.com/FraudFlame/fraudflame-demo">GitHub</a></p>
+        </div>
+    </footer>
+</body>
+</html>
