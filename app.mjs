@@ -16,7 +16,7 @@ const translations = {
     scoreNote: "Le score de risque est une sortie du modèle sur une échelle de 0 à 1, et non une probabilité calibrée.",
     whatIf: "Essayer un autre seuil", reset: "Rétablir", cost: "Coût modélisé", outcome: "Résultat réel",
     held: "Si retenue", released: "Si autorisée", legitimate: "Légitime", fraudulent: "Frauduleuse",
-    validation: "Coût de validation selon le seuil", test: "Résultats sur le jeu de test",
+    validation: "Jeu de validation, seuil choisi ici", test: "Jeu de test tenu à l’écart",
     approach: "Approche", caught: "Fraudes détectées", falseHolds: "Mises en attente injustifiées",
     methodIntro: "Comment le modèle a été entraîné, comment le seuil a été choisi et comment les coûts sont comptés.",
     mData: "Données", mSplit: "Découpage", mModel: "Modèle", mRule: "Règle de décision",
@@ -35,7 +35,7 @@ const dynamic = {
             "Model, accuracy-based cutoff", "Model, cost-optimized cutoff"],
         examples: demo.examples.map(example => example.label),
         validationAlt: "Modeled validation cost by cutoff, on a logarithmic dollar scale.",
-        chosen: "Chosen cutoff", cutoffWord: "cutoff", caught: "fraud caught", falseHolds: "false holds",
+        chosen: "Chosen cutoff", slider: "Slider", sliderAt: "At slider cutoff", cutoffWord: "cutoff", caught: "fraud caught", falseHolds: "false holds",
         costAxis: "Modeled cost (log scale)", cutoffAxis: "Cutoff",
         takeaway: (cutoff, caught, total, fh, testRecall, testCost, ruleCost) =>
             `At the cost-optimized cutoff of ${cutoff}, the model catches ${caught} of ${total} validation frauds with ${fh} false holds; on the held-out test period it catches ${testRecall} of fraud at a modeled cost of ${testCost}, against ${ruleCost} for the existing rule.`,
@@ -57,7 +57,7 @@ const dynamic = {
             "Modèle, seuil fondé sur l’exactitude", "Modèle, seuil optimisé selon le coût"],
         examples: demo.examples.map(example => example.labelFr),
         validationAlt: "Coût modélisé en validation selon le seuil, sur une échelle logarithmique en dollars.",
-        chosen: "Seuil retenu", cutoffWord: "seuil", caught: "fraudes détectées", falseHolds: "mises en attente injustifiées",
+        chosen: "Seuil retenu", slider: "Curseur", sliderAt: "Au seuil du curseur", cutoffWord: "seuil", caught: "fraudes détectées", falseHolds: "mises en attente injustifiées",
         costAxis: "Coût modélisé (échelle log.)", cutoffAxis: "Seuil",
         takeaway: (cutoff, caught, total, fh, testRecall, testCost, ruleCost) =>
             `Au seuil optimisé selon le coût (${cutoff}), le modèle détecte ${caught} des ${total} fraudes de validation avec ${fh} de mises en attente injustifiées; sur la période de test, il détecte ${testRecall} des fraudes pour un coût modélisé de ${testCost}, contre ${ruleCost} pour la règle existante.`,
@@ -228,7 +228,7 @@ function renderValidation() {
     const selected = validationAt(sweep, validationCutoff);
     const chosen = validationAt(sweep, demo.holdCutoff);
     el("validation-selected").textContent = decimal(selected.cutoff);
-    el("validation-readout").textContent = [
+    el("validation-readout").textContent = text.sliderAt + " " + decimal(selected.cutoff) + ": " + [
         dollars(selected.cost, 0),
         number(selected.caught) + "/" + number(validation.fraud_count) + " " + text.caught,
         pct(selected.falseHolds / validation.legit_count) + " " + text.falseHolds
@@ -293,7 +293,19 @@ function renderValidation() {
 
     svg.append(svgElement("circle", { cx, cy, r: 5, class: "chosen-dot" }));
     if (selected.cutoff !== chosen.cutoff) {
-        svg.append(svgElement("circle", { cx: x(selected.cutoff), cy: y(selected.cost), r: 4.5, class: "selected-dot" }));
+        // The open circle is the slider position on the same validation curve; label it directly.
+        const sx = x(selected.cutoff), sy = y(selected.cost);
+        // Above the marker, on the side where the curve is lower (right of the minimum for low cutoffs).
+        const right = selected.cutoff < 0.5;
+        const sbg = svgElement("rect", { class: "annotation-bg" });
+        svg.append(sbg);
+        const slabel = svgElement("text", { x: right ? sx + 8 : sx - 8, y: sy - 16, "text-anchor": right ? "start" : "end",
+            class: "annotation" }, text.slider + " " + decimal(selected.cutoff));
+        svg.append(slabel);
+        const sb = slabel.getBBox();
+        Object.entries({ x: sb.x - 3, y: sb.y - 1, width: sb.width + 6, height: sb.height + 2 })
+            .forEach(([key, value]) => sbg.setAttribute(key, value));
+        svg.append(svgElement("circle", { cx: sx, cy: sy, r: 4.5, class: "selected-dot" }));
     }
 }
 

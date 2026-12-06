@@ -8,8 +8,8 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
-    <link rel="stylesheet" href="./style.css?v=4">
-    <script type="module" src="./app.mjs?v=4"></script>
+    <link rel="stylesheet" href="./style.css?v=5">
+    <script type="module" src="./app.mjs?v=5"></script>
 </head>
 <body>
     <header class="site-header">
@@ -122,7 +122,7 @@
             </div>
 
             <section class="block" aria-labelledby="validation-title">
-                <h2 id="validation-title" class="section-label" data-text="validation">Validation cost by cutoff</h2>
+                <h2 id="validation-title" class="section-label" data-text="validation">Validation set, cutoff chosen here</h2>
                 <div class="slider-row chart-slider">
                     <label for="validation-cutoff" data-text="cutoff">Cutoff</label>
                     <input id="validation-cutoff" type="range" min="0" max="1" step="0.001">
@@ -133,7 +133,7 @@
             </section>
 
             <section class="block" aria-labelledby="test-title">
-                <h2 id="test-title" class="section-label" data-text="test">Held-out test results</h2>
+                <h2 id="test-title" class="section-label" data-text="test">Held-out test</h2>
                 <div class="table-scroll">
                     <table class="data-table result-table">
                         <thead><tr>
