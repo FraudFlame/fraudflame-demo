@@ -146,6 +146,21 @@ input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border: 0; bord
 .result-table tr.best > * { font-weight: 600; }
 .result-table tr.best td .sub { font-weight: 400; }
 
+.selection-panel { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2.5fr); border: 1px solid var(--rule); border-top: 2px solid var(--accent); }
+.selection-chart, .selection-detail { margin: 0; padding: var(--s4); }
+.selection-chart { background: var(--surface); }
+.selection-caption { font-weight: 600; }
+.selection-series { margin-top: var(--s3); }
+.selection-label { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s2); margin-bottom: var(--s1); }
+.selection-label strong { color: var(--accent); font-weight: 500; }
+.selection-track { height: 14px; background: var(--rule); }
+.selection-bar { height: 100%; background: var(--accent); }
+.selection-bar-candidate { background: var(--text-2); }
+.selection-scale { display: flex; justify-content: space-between; margin-top: var(--s2); color: var(--text-2); font-size: 12px; }
+.selection-detail { border-left: 1px solid var(--rule); }
+.selection-detail h3 { color: var(--accent); font-size: 18px; font-weight: 600; line-height: 1.25; }
+.selection-detail p { margin: var(--s2) 0 var(--s3); color: var(--text-2); }
+
 /* Method */
 .method { display: grid; grid-template-columns: 160px minmax(0, 1fr); gap: var(--s4) var(--s4); max-width: 880px; }
 .method > div { display: contents; }
@@ -171,6 +186,9 @@ input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border: 0; bord
     .data-table { font-size: 13px; }
     .data-table th, .data-table td { padding-left: var(--s2); }
     .result-table td .sub { display: none; }
+    .selection-panel { grid-template-columns: minmax(0, 1fr); }
+    .selection-chart, .selection-detail { padding: var(--s3); }
+    .selection-detail { border-left: 0; border-top: 1px solid var(--rule); }
     .method { grid-template-columns: 1fr; gap: var(--s1); }
     .method dd { margin-bottom: var(--s3); }
 }

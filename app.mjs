@@ -1,9 +1,9 @@
 import demo from "./demo-data.mjs";
 import { scoreTransfer, validationAt } from "./engine.mjs";
+import regression from "./regression-results.mjs";
 
-// Every number on the page is read from demo-data.mjs, which fraudflame-web/export_model.py
-// generates from models/thresholds.json, FraudFlame/costs.py (COSTS, used by src/decision.py)
-// and experiments/cost_evaluation.json. Nothing below hard-codes a result.
+// demo-data.mjs contains the browser model and its evaluation. The regression
+// comparison uses the saved offline experiment in regression-results.mjs.
 
 const translations = {
     scoreNav: "Transaction unique", resultsNav: "Résultats", methodNav: "Méthode",
@@ -18,6 +18,10 @@ const translations = {
     held: "Si retenue", released: "Si autorisée", legitimate: "Légitime", fraudulent: "Frauduleuse",
     validation: "Jeu de validation, seuil choisi ici", test: "Jeu de test tenu à l’écart",
     approach: "Approche", caught: "Fraudes détectées", falseHolds: "Mises en attente injustifiées",
+    modelSelection: "Choix du modèle", selectionCost: "Coût modélisé sur le jeu de test",
+    classifier: "Classifieur", regressor: "Régression du montant perdu", regression: "Régression",
+    selectionDecision: "Nous avons retenu le classifieur", metric: "Mesure",
+    falseHoldRate: "Taux de mises en attente injustifiées",
     methodIntro: "Comment le modèle a été entraîné, comment le seuil a été choisi et comment les coûts sont comptés.",
     mData: "Données", mSplit: "Découpage", mModel: "Modèle", mRule: "Règle de décision",
     mCosts: "Coûts", term: "Automne 2026"
@@ -40,6 +44,9 @@ const dynamic = {
         takeaway: (cutoff, caught, total, fh, testRecall, testCost, ruleCost) =>
             `At the cost-optimized cutoff of ${cutoff}, the model catches ${caught} of ${total} validation frauds with ${fh} false holds; on the held-out test period it catches ${testRecall} of fraud at a modeled cost of ${testCost}, against ${ruleCost} for the existing rule.`,
         testNote: (n, fraud) => `Held-out test period: ${n} transfers, ${fraud} of them fraudulent. False holds are legitimate transfers held for review.`,
+        selectionRates: "Held-out test rates",
+        selectionTakeaway: extraCost => `Regression cost ${extraCost} more in the simulation, caught fewer frauds, and held more legitimate transfers.`,
+        selectionNote: (validationRate, cap) => `Both models used the same features. Regression predicted the loss from releasing a transfer. Its false hold rate was ${validationRate} on validation under the ${cap} cap, then exceeded the cap on the holdout.`,
         costNote: (legit, fraud, rate) => `Costs come from the team’s cost table: a false hold costs ${legit} plus ${rate} of the amount (customer friction and analyst review); a caught fraud costs ${fraud} plus ${rate} (review and account recovery); a missed fraud costs the full amount, which is reimbursed.`,
         mData: "PaySim simulated mobile-money transfers, TRANSFER and CASH_OUT only.",
         mSplit: (v, t) => `By time: validation (${v} transfers) and test (${t} transfers) both come after the training period.`,
@@ -62,6 +69,9 @@ const dynamic = {
         takeaway: (cutoff, caught, total, fh, testRecall, testCost, ruleCost) =>
             `Au seuil optimisé selon le coût (${cutoff}), le modèle détecte ${caught} des ${total} fraudes de validation avec ${fh} de mises en attente injustifiées; sur la période de test, il détecte ${testRecall} des fraudes pour un coût modélisé de ${testCost}, contre ${ruleCost} pour la règle existante.`,
         testNote: (n, fraud) => `Période de test : ${n} transactions, dont ${fraud} frauduleuses. Une mise en attente injustifiée est une transaction légitime retenue pour vérification.`,
+        selectionRates: "Taux sur le jeu de test",
+        selectionTakeaway: extraCost => `Dans la simulation, la régression a coûté ${extraCost} de plus, détecté moins de fraudes et retenu davantage de transactions légitimes.`,
+        selectionNote: (validationRate, cap) => `Les deux modèles ont utilisé les mêmes variables. La régression estimait la perte liée à l’autorisation d’une transaction. Son taux de mises en attente injustifiées était de ${validationRate} en validation, sous la limite de ${cap}, qu’il a dépassée sur le jeu de test.`,
         costNote: (legit, fraud, rate) => `Les coûts proviennent de la table de coûts de l’équipe : une mise en attente injustifiée coûte ${legit} plus ${rate} du montant (désagrément pour le client et vérification par un analyste); une fraude détectée coûte ${fraud} plus ${rate} (vérification et récupération du compte); une fraude manquée coûte le montant total, remboursé au client.`,
         mData: "Transactions mobiles simulées PaySim, types TRANSFER et CASH_OUT seulement.",
         mSplit: (v, t) => `Chronologique : la validation (${v} transactions) et le test (${t} transactions) suivent la période d’entraînement.`,
@@ -343,6 +353,28 @@ function renderTest() {
     });
 }
 
+function renderSelection() {
+    const text = dynamic[lang];
+    const classifier = demo.evaluation.test.d3;
+    const candidate = regression.test;
+    const tickSize = Math.ceil(Math.max(classifier.cost, candidate.cost) / 3e6) * 1e6;
+    for (const [id, result] of [["classifier", classifier], ["regressor", candidate]]) {
+        el(`${id}-cost`).textContent = compactCost(result.cost);
+        el(`${id}-bar`).style.width = `${100 * result.cost / (3 * tickSize)}%`;
+        el(`${id}-recall`).textContent = pct(result.recall);
+        el(`${id}-holds`).textContent = pct(result.false_holds / result.legit_count);
+    }
+    const ticks = Array.from({ length: 4 }, (_, index) => {
+        const tick = document.createElement("span");
+        tick.textContent = compactCost(index * tickSize, 0);
+        return tick;
+    });
+    el("selection-scale").replaceChildren(...ticks);
+    el("selection-rates").setAttribute("aria-label", text.selectionRates);
+    el("selection-takeaway").textContent = text.selectionTakeaway(compactCost(candidate.cost - classifier.cost));
+    el("selection-note").textContent = text.selectionNote(pct(regression.validationFalseHoldRate), pct(0.01, 0));
+}
+
 function renderCopy() {
     const text = dynamic[lang];
     const { validation, test } = demo.evaluation;
@@ -390,6 +422,7 @@ function setLanguage(value) {
     renderCopy();
     renderScore();
     renderTest();
+    renderSelection();
     navigate();
 }
 

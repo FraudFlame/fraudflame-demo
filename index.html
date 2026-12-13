@@ -8,8 +8,8 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
-    <link rel="stylesheet" href="./style.css?v=5">
-    <script type="module" src="./app.mjs?v=5"></script>
+    <link rel="stylesheet" href="./style.css?v=6">
+    <script type="module" src="./app.mjs?v=6"></script>
 </head>
 <body>
     <header class="site-header">
@@ -120,6 +120,40 @@
                 <h1 id="results-title" data-text="resultsNav">Results</h1>
                 <p id="results-takeaway"></p>
             </div>
+
+            <section class="block" aria-labelledby="selection-title">
+                <h2 id="selection-title" class="section-label" data-text="modelSelection">Model selection</h2>
+                <div class="selection-panel">
+                    <figure class="selection-chart">
+                        <figcaption class="selection-caption" data-text="selectionCost">Modeled cost on the held-out test</figcaption>
+                        <div class="selection-series">
+                            <div class="selection-label"><span data-text="classifier">Classifier</span><strong id="classifier-cost" class="num"></strong></div>
+                            <div class="selection-track" aria-hidden="true"><div id="classifier-bar" class="selection-bar"></div></div>
+                        </div>
+                        <div class="selection-series">
+                            <div class="selection-label"><span data-text="regressor">Dollar-loss regression</span><strong id="regressor-cost" class="num"></strong></div>
+                            <div class="selection-track" aria-hidden="true"><div id="regressor-bar" class="selection-bar selection-bar-candidate"></div></div>
+                        </div>
+                        <div id="selection-scale" class="selection-scale num" aria-hidden="true"></div>
+                    </figure>
+                    <div class="selection-detail">
+                        <h3 data-text="selectionDecision">We kept the classifier</h3>
+                        <p id="selection-takeaway"></p>
+                        <table class="data-table selection-table" aria-label="Held-out test rates" id="selection-rates">
+                            <thead><tr>
+                                <th scope="col" data-text="metric">Metric</th>
+                                <th scope="col" data-text="classifier">Classifier</th>
+                                <th scope="col" data-text="regression">Regression</th>
+                            </tr></thead>
+                            <tbody>
+                                <tr><th scope="row" data-text="caught">Fraud caught</th><td id="classifier-recall"></td><td id="regressor-recall"></td></tr>
+                                <tr><th scope="row" data-text="falseHoldRate">False hold rate</th><td id="classifier-holds"></td><td id="regressor-holds"></td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+                <p id="selection-note" class="note"></p>
+            </section>
 
             <section class="block" aria-labelledby="validation-title">
                 <h2 id="validation-title" class="section-label" data-text="validation">Validation set, cutoff chosen here</h2>
