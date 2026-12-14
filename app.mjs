@@ -23,7 +23,7 @@ const translations = {
     selectionDecision: "Nous avons retenu le classifieur", metric: "Mesure",
     falseHoldRate: "Taux de mises en attente injustifiées",
     methodIntro: "Comment le modèle a été entraîné, comment le seuil a été choisi et comment les coûts sont comptés.",
-    mData: "Données", mSplit: "Découpage", mModel: "Modèle", mRule: "Règle de décision",
+    mData: "Données", mSplit: "Découpage", mModel: "Modèle", mFeatures: "Variables utilisées", mRule: "Règle de décision",
     mCosts: "Coûts", term: "Automne 2026"
 };
 
@@ -36,7 +36,7 @@ const dynamic = {
         badMoney: "Enter a non-negative number with a period as the decimal separator, e.g. 154227.91.",
         badHour: "Enter a whole hour from 0 to 23.",
         approaches: ["Release all (no screening)", "Existing rule (transfers > $200,000)",
-            "Model, accuracy-based cutoff", "Model, cost-optimized cutoff"],
+            "Original classifier, 1% validation false hold cutoff", "Current classifier, cost-optimized cutoff"],
         examples: demo.examples.map(example => example.label),
         validationAlt: "Modeled validation cost by cutoff, on a logarithmic dollar scale.",
         chosen: "Chosen cutoff", slider: "Slider", sliderAt: "At slider cutoff", cutoffWord: "cutoff", caught: "fraud caught", falseHolds: "false holds",
@@ -50,7 +50,12 @@ const dynamic = {
         costNote: (legit, fraud, rate) => `Costs come from the team’s cost table: a false hold costs ${legit} plus ${rate} of the amount (customer friction and analyst review); a caught fraud costs ${fraud} plus ${rate} (review and account recovery); a missed fraud costs the full amount, which is reimbursed.`,
         mData: "PaySim simulated mobile-money transfers, TRANSFER and CASH_OUT only.",
         mSplit: (v, t) => `By time: validation (${v} transfers) and test (${t} transfers) both come after the training period.`,
-        mModel: (depth, rounds, inputs) => `Gradient-boosted trees (scikit-learn HistGradientBoostingClassifier), max depth ${depth}, early stopping at ${rounds} rounds, class-balanced weights, ${inputs} input features.`,
+        mModel: (depth, rounds) => `Gradient-boosted trees (scikit-learn HistGradientBoostingClassifier), max depth ${depth}, ${rounds} boosting rounds, class-balanced weights.`,
+        featureLabels: {
+            withdraw_amount_to_balance_ratio: "withdrawal-to-balance ratio", hour_of_day: "hour of day",
+            amount: "transfer amount", oldbalanceOrg: "sender opening balance", oldbalanceDest: "recipient opening balance",
+            is_transfer_or_cashout: "transaction type", tx_count_last_24h: "sender’s transfer count over the last 24 hours"
+        },
         mRule: cutoff => `Hold if risk score ≥ cutoff. The cutoff (${cutoff}) minimizes total modeled cost on validation, holding at most 1% of legitimate transfers.`,
         mCosts: (legitHold, fraudHold, rate, zero) => `Legitimate released ${zero}; legitimate held ${legitHold} + ${rate} of amount; fraud held ${fraudHold} + ${rate} of amount; fraud released: full amount.`
     },
@@ -61,7 +66,7 @@ const dynamic = {
         badMoney: "Saisissez un nombre positif avec une virgule comme séparateur décimal, p. ex. 154227,91.",
         badHour: "Saisissez une heure entière de 0 à 23.",
         approaches: ["Tout autoriser (aucun filtrage)", "Règle existante (virements > 200 000 $)",
-            "Modèle, seuil fondé sur l’exactitude", "Modèle, seuil optimisé selon le coût"],
+            "Classifieur initial, seuil à 1 % de faux positifs en validation", "Classifieur actuel, seuil optimisé selon le coût"],
         examples: demo.examples.map(example => example.labelFr),
         validationAlt: "Coût modélisé en validation selon le seuil, sur une échelle logarithmique en dollars.",
         chosen: "Seuil retenu", slider: "Curseur", sliderAt: "Au seuil du curseur", cutoffWord: "seuil", caught: "fraudes détectées", falseHolds: "mises en attente injustifiées",
@@ -75,7 +80,12 @@ const dynamic = {
         costNote: (legit, fraud, rate) => `Les coûts proviennent de la table de coûts de l’équipe : une mise en attente injustifiée coûte ${legit} plus ${rate} du montant (désagrément pour le client et vérification par un analyste); une fraude détectée coûte ${fraud} plus ${rate} (vérification et récupération du compte); une fraude manquée coûte le montant total, remboursé au client.`,
         mData: "Transactions mobiles simulées PaySim, types TRANSFER et CASH_OUT seulement.",
         mSplit: (v, t) => `Chronologique : la validation (${v} transactions) et le test (${t} transactions) suivent la période d’entraînement.`,
-        mModel: (depth, rounds, inputs) => `Arbres à gradient boosting (HistGradientBoostingClassifier de scikit-learn), profondeur maximale ${depth}, arrêt anticipé à ${rounds} itérations, pondération équilibrée des classes, ${inputs} variables d’entrée.`,
+        mModel: (depth, rounds) => `Arbres à gradient boosting (HistGradientBoostingClassifier de scikit-learn), profondeur maximale ${depth}, ${rounds} itérations, pondération équilibrée des classes.`,
+        featureLabels: {
+            withdraw_amount_to_balance_ratio: "proportion du solde retirée", hour_of_day: "heure de la journée",
+            amount: "montant de la transaction", oldbalanceOrg: "solde initial de l’expéditeur", oldbalanceDest: "solde initial du bénéficiaire",
+            is_transfer_or_cashout: "type de transaction", tx_count_last_24h: "nombre de transactions de l’expéditeur sur 24 heures"
+        },
         mRule: cutoff => `Retenir si le score de risque ≥ seuil. Le seuil (${cutoff}) minimise le coût modélisé total en validation, en retenant au plus 1 % des transactions légitimes.`,
         mCosts: (legitHold, fraudHold, rate, zero) => `Légitime autorisée ${zero}; légitime retenue ${legitHold} + ${rate} du montant; fraude retenue ${fraudHold} + ${rate} du montant; fraude autorisée : montant total.`
     }
@@ -113,10 +123,16 @@ const compactCost = (amount, digits = 2) => {
 // Model facts counted from the exported trees themselves.
 const treeDepth = (tree, index = 0) => tree[index].length === 1 ? 0
     : 1 + Math.max(treeDepth(tree, tree[index][2]), treeDepth(tree, tree[index][3]));
+const splitInputs = new Set();
+for (const tree of demo.model.trees) {
+    for (const node of tree) {
+        if (node.length > 1) splitInputs.add(node[0]);
+    }
+}
 const modelFacts = {
     depth: Math.max(...demo.model.trees.map(tree => treeDepth(tree))),
     rounds: demo.model.trees.length,
-    inputs: demo.model.featureNames.length
+    features: demo.model.featureNames.filter((_, index) => splitInputs.has(index))
 };
 
 // Inputs are plain text fields that the page formats and parses itself, so the decimal
@@ -389,7 +405,9 @@ function renderCopy() {
     el("cost-note").textContent = text.costNote(legitHold, fraudHold, rate);
     el("m-data").textContent = text.mData;
     el("m-split").textContent = text.mSplit(validationCount, testCount);
-    el("m-model").textContent = text.mModel(modelFacts.depth, modelFacts.rounds, modelFacts.inputs);
+    el("m-model").textContent = text.mModel(modelFacts.depth, modelFacts.rounds);
+    const featureLabels = modelFacts.features.map(name => text.featureLabels[name] ?? name);
+    el("m-features").textContent = new Intl.ListFormat(locale()).format(featureLabels);
     el("m-rule").textContent = text.mRule(decimal(demo.holdCutoff));
     el("m-costs").textContent = text.mCosts(legitHold, fraudHold, rate, dollars(0, 0));
 }
