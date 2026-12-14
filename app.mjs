@@ -187,7 +187,7 @@ function fillExample(index) {
     el("sender").value = formatInput(tx.oldbalanceOrg);
     el("recipient").value = formatInput(tx.oldbalanceDest);
     el("hour").value = formatInput(tx.step % 24);
-    el("history-count").value = "";
+    el("history-count").value = el("history-count").defaultValue;
     numberFields.forEach(id => el(id).setCustomValidity(""));
 }
 
