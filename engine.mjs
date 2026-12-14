@@ -5,7 +5,7 @@ export function withdrawalRatio(amount, senderBalance) {
 export function scoreTransfer(model, tx) {
     const inputs = {
         is_transfer_or_cashout: 1,
-        tx_count_last_24h: 0,
+        tx_count_last_24h: tx.txCountLast24h ?? 0,
         withdraw_amount_to_balance_ratio: withdrawalRatio(tx.amount, tx.oldbalanceOrg),
         hour_of_day: tx.step % 24,
         amount: tx.amount,

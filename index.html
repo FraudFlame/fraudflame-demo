@@ -9,7 +9,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
     <link rel="stylesheet" href="./style.css?v=7">
-    <script type="module" src="./app.mjs?v=8"></script>
+    <script type="module" src="./app.mjs?v=9"></script>
 </head>
 <body>
     <header class="site-header">
@@ -75,6 +75,11 @@
                             <label for="withdrawal-ratio" data-text="withdrawalRatio">Withdrawal-to-balance ratio</label>
                             <output id="withdrawal-ratio" for="amount sender" class="num computed-field">—</output>
                         </div>
+                    </div>
+                    <div class="field">
+                        <label for="history-count" data-text="historyCount">Sender transfers in the prior 24 hours</label>
+                        <input id="history-count" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" class="num-input" aria-describedby="history-note">
+                        <p id="history-note" class="note" data-text="historyNote">Optional. Defaults to 0. This input has zero effect on the current model’s score.</p>
                     </div>
                     <button class="primary" type="submit" data-text="scoreButton">Score transfer</button>
                 </form>

@@ -1,5 +1,5 @@
 import demo from "./demo-data.mjs";
-import { scoreTransfer, validationAt, withdrawalRatio } from "./engine.mjs?v=8";
+import { scoreTransfer, validationAt, withdrawalRatio } from "./engine.mjs?v=9";
 import regression from "./regression-results.mjs";
 
 // demo-data.mjs contains the browser model and its evaluation. The regression
@@ -12,6 +12,8 @@ const translations = {
     type: "Type de transaction", transfer: "Virement", cashOut: "Retrait", amount: "Montant ($)",
     sender: "Solde initial de l’expéditeur ($)", recipient: "Solde initial du bénéficiaire ($)",
     hour: "Heure (0–23)", withdrawalRatio: "Proportion du solde retirée", scoreButton: "Évaluer la transaction", result: "Résultat",
+    historyCount: "Transactions de l’expéditeur dans les 24 heures précédentes",
+    historyNote: "Facultatif. La valeur par défaut est 0. Cette variable a un effet nul sur le score du modèle actuel.",
     riskScore: "Score de risque", cutoff: "Seuil", amountResult: "Montant",
     scoreNote: "Le score de risque est une sortie du modèle sur une échelle de 0 à 1, et non une probabilité calibrée.",
     whatIf: "Essayer un autre seuil", reset: "Rétablir", cost: "Coût modélisé", outcome: "Résultat réel",
@@ -35,6 +37,7 @@ const dynamic = {
         invalid: "Enter amounts within the supported range.",
         badMoney: "Enter a non-negative number with a period as the decimal separator, e.g. 154227.91.",
         badHour: "Enter a whole hour from 0 to 23.",
+        badHistory: "Enter a non-negative whole number of transfers.",
         approaches: ["Release all (no screening)", "Existing rule (transfers > $200,000)",
             "Original classifier, 1% validation false hold cutoff", "Current classifier, cost-optimized cutoff"],
         examples: demo.examples.map(example => example.label),
@@ -65,6 +68,7 @@ const dynamic = {
         invalid: "Saisissez des montants dans la plage prise en charge.",
         badMoney: "Saisissez un nombre positif avec une virgule comme séparateur décimal, p. ex. 154227,91.",
         badHour: "Saisissez une heure entière de 0 à 23.",
+        badHistory: "Saisissez un nombre entier de transactions supérieur ou égal à zéro.",
         approaches: ["Tout autoriser (aucun filtrage)", "Règle existante (virements > 200 000 $)",
             "Classifieur initial, seuil à 1 % de faux positifs en validation", "Classifieur actuel, seuil optimisé selon le coût"],
         examples: demo.examples.map(example => example.labelFr),
@@ -138,7 +142,7 @@ const modelFacts = {
 // Inputs are plain text fields that the page formats and parses itself, so the decimal
 // separator follows the page language (EN 154227.91, FR 154227,91), not the browser locale.
 const moneyFields = ["amount", "sender", "recipient"];
-const numberFields = [...moneyFields, "hour"];
+const numberFields = [...moneyFields, "hour", "history-count"];
 
 function formatInput(value, language = lang) {
     const text = String(value);
@@ -162,12 +166,16 @@ function readInputs() {
     const values = {};
     for (const id of numberFields) {
         const input = el(id);
-        const value = parseInput(input.value);
-        const valid = id === "hour"
-            ? Number.isInteger(value) && value >= 0 && value <= 23
-            : Number.isFinite(value) && value >= 0;
-        input.setCustomValidity(valid ? "" : (id === "hour" ? text.badHour : text.badMoney));
-        values[id] = valid ? value : NaN;
+        const optionalHistory = id === "history-count";
+        const value = optionalHistory && !input.value.trim() ? 0 : parseInput(input.value);
+        let error = Number.isFinite(value) && value >= 0 ? "" : text.badMoney;
+        if (id === "hour") {
+            error = Number.isInteger(value) && value >= 0 && value <= 23 ? "" : text.badHour;
+        } else if (optionalHistory) {
+            error = Number.isSafeInteger(value) && value >= 0 ? "" : text.badHistory;
+        }
+        input.setCustomValidity(error);
+        values[id] = error ? NaN : value;
     }
     return values;
 }
@@ -179,6 +187,7 @@ function fillExample(index) {
     el("sender").value = formatInput(tx.oldbalanceOrg);
     el("recipient").value = formatInput(tx.oldbalanceDest);
     el("hour").value = formatInput(tx.step % 24);
+    el("history-count").value = "";
     numberFields.forEach(id => el(id).setCustomValidity(""));
 }
 
@@ -187,7 +196,8 @@ function score() {
     if (!el("transfer-form").reportValidity()) return;
     const tx = {
         type: el("type").value, step: values.hour, amount: values.amount,
-        oldbalanceOrg: values.sender, oldbalanceDest: values.recipient
+        oldbalanceOrg: values.sender, oldbalanceDest: values.recipient,
+        txCountLast24h: values["history-count"]
     };
     try {
         lastScore = { value: scoreTransfer(demo.model, tx), amount: tx.amount };
