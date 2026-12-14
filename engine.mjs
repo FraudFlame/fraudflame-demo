@@ -1,10 +1,12 @@
+export function withdrawalRatio(amount, senderBalance) {
+    return Math.fround(senderBalance > 0 ? Math.min(amount / senderBalance, 1) : 1);
+}
+
 export function scoreTransfer(model, tx) {
     const inputs = {
         is_transfer_or_cashout: 1,
         tx_count_last_24h: 0,
-        withdraw_amount_to_balance_ratio: Math.fround(
-            tx.oldbalanceOrg > 0 ? Math.min(tx.amount / tx.oldbalanceOrg, 1) : 1
-        ),
+        withdraw_amount_to_balance_ratio: withdrawalRatio(tx.amount, tx.oldbalanceOrg),
         hour_of_day: tx.step % 24,
         amount: tx.amount,
         oldbalanceOrg: Math.fround(tx.oldbalanceOrg),

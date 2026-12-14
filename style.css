@@ -67,6 +67,7 @@ label { font-size: 13px; font-weight: 500; color: var(--text); }
     border: 1px solid var(--text-2); border-radius: var(--radius); font-size: 15px;
 }
 .num-input:focus-visible, select:focus-visible { outline-offset: 0; }
+.computed-field { display: flex; align-items: center; height: 40px; padding: 0 var(--s3); background: var(--surface); border: 1px solid var(--rule); }
 .primary { height: 40px; padding: 0 20px; margin-top: var(--s2); border: 0; border-radius: var(--radius);
     background: var(--accent); color: #fff; font-size: 15px; font-weight: 500; }
 .primary:hover { background: var(--accent-hover); }

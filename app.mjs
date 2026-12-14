@@ -1,5 +1,5 @@
 import demo from "./demo-data.mjs";
-import { scoreTransfer, validationAt } from "./engine.mjs";
+import { scoreTransfer, validationAt, withdrawalRatio } from "./engine.mjs?v=8";
 import regression from "./regression-results.mjs";
 
 // demo-data.mjs contains the browser model and its evaluation. The regression
@@ -11,7 +11,7 @@ const translations = {
     transaction: "Transaction", example: "Exemple de transaction",
     type: "Type de transaction", transfer: "Virement", cashOut: "Retrait", amount: "Montant ($)",
     sender: "Solde initial de l’expéditeur ($)", recipient: "Solde initial du bénéficiaire ($)",
-    hour: "Heure (0–23)", scoreButton: "Évaluer la transaction", result: "Résultat",
+    hour: "Heure (0–23)", withdrawalRatio: "Proportion du solde retirée", scoreButton: "Évaluer la transaction", result: "Résultat",
     riskScore: "Score de risque", cutoff: "Seuil", amountResult: "Montant",
     scoreNote: "Le score de risque est une sortie du modèle sur une échelle de 0 à 1, et non une probabilité calibrée.",
     whatIf: "Essayer un autre seuil", reset: "Rétablir", cost: "Coût modélisé", outcome: "Résultat réel",
@@ -233,7 +233,10 @@ function renderScore() {
     }
 
     const amount = parseInput(el("amount").value);
+    const senderBalance = parseInput(el("sender").value);
     const valid = Number.isFinite(amount) && amount >= 0;
+    el("withdrawal-ratio").textContent = valid && Number.isFinite(senderBalance)
+        ? pct(withdrawalRatio(amount, senderBalance), 2) : "—";
     el("hold-legit").textContent = valid ? dollars(demo.legitimateHoldFee + demo.holdRate * amount) : "—";
     el("hold-fraud").textContent = valid ? dollars(demo.fraudHoldFee + demo.holdRate * amount) : "—";
     el("release-legit").textContent = valid ? dollars(0) : "—";
